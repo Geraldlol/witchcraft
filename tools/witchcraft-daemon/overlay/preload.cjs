@@ -31,6 +31,7 @@ function opacity(value) {
 
 const witchcraft = Object.freeze({
   getState: () => ipcRenderer.invoke('witchcraft:get-state'),
+  getTerminalAssets: () => ipcRenderer.invoke('witchcraft:get-terminal-assets'),
   sendInput: (target, data) => ipcRenderer.invoke('witchcraft:send-input', {
     tab: tab(target), data: text(data),
   }),

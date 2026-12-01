@@ -40,7 +40,7 @@ function fakeElectron({ shortcutRegisters = true } = {}) {
       this.webContents = contents;
       windows.push(this);
     }
-    async loadFile(filename, options) { this.loaded = filename; this.assetUrls = options.query; }
+    async loadFile(...args) { this.loadArgs = args; }
     setOpacity() { this.opacityCalls = (this.opacityCalls ?? 0) + 1; }
     setIgnoreMouseEvents(...args) { this.ignore = args; }
     setFocusable(value) { this.focusable = value; }
@@ -72,9 +72,6 @@ test('electron overlay: secure lazy window and strict renderer commands', async 
   assert.equal(f.window.options.webPreferences.nodeIntegration, false);
   assert.equal(f.window.options.webPreferences.contextIsolation, true);
   assert.equal(f.window.options.webPreferences.sandbox, true);
-  for (const asset of ['xterm', 'fit', 'stylesheet']) {
-    await access(new URL(f.window.assetUrls[asset]));
-  }
   await f.invoke(OVERLAY_RENDERER_CHANNELS.sendInput, { tab: 'codex', data: 'hello' });
   await f.invoke(OVERLAY_RENDERER_CHANNELS.resize, { cols: 100, rows: 30 });
   await f.invoke(OVERLAY_RENDERER_CHANNELS.setActiveTab, { tab: 'codex' });
@@ -87,6 +84,20 @@ test('electron overlay: secure lazy window and strict renderer commands', async 
   assert.deepEqual(f.window.ignore, [true, { forward: true }]); assert.equal(f.window.focusable, false); assert.equal(f.window.minimized, true);
   await assert.rejects(f.invoke(OVERLAY_RENDERER_CHANNELS.sendInput, { tab: 'codex', data: 'x', extra: true }), /invalid fields/u);
   await assert.rejects(f.invoke(OVERLAY_RENDERER_CHANNELS.getState, undefined, { sender: {} }), error => error.code === 'UNAUTHORIZED_RENDERER');
+});
+
+test('electron overlay: only the host selects terminal assets', async t => {
+  const f = await fixture(); t.after(() => f.controller.stop());
+  assert.deepEqual(f.window.loadArgs, [path.resolve('overlay/index.html')]);
+  const channel = OVERLAY_RENDERER_CHANNELS.getTerminalAssets;
+  const assets = await f.invoke(channel, { stylesheet: './alternate.css' });
+  assert.deepEqual(assets, {
+    xterm: import.meta.resolve('@xterm/xterm/lib/xterm.mjs'),
+    fit: import.meta.resolve('@xterm/addon-fit/lib/addon-fit.mjs'),
+    stylesheet: import.meta.resolve('@xterm/xterm/css/xterm.css'),
+  });
+  for (const asset of Object.values(assets)) await access(new URL(asset));
+  await assert.rejects(f.invoke(channel, undefined, { sender: {} }), error => error.code === 'UNAUTHORIZED_RENDERER');
 });
 
 test('electron overlay: renderer events are monotonic and distinguish snapshot from output', async t => {

@@ -163,11 +163,11 @@ test('the full original byte budget survives escaping, UTF-8 division, and liter
   const game = controller(t), writes = [];
   const host = new Outbox({ epoch: '1234abcd', write: (_tab, text) => writes.push(text) });
   game.update(host);
-  const source = '~'.repeat(4626) + '𝄞' + '\u2063' + '\u2028' + '\nend';
+  const source = '~'.repeat(4626) + '𝄞' + '\u2063' + '\u2028' + '\na\nb';
   assert.equal(Buffer.byteLength(source), 4640);
-  game.run('assert(c:SendLong("claude", string.rep("~",4626) .. "𝄞' + '\u2063\u2028' + '\\nend"))');
+  game.run('assert(c:SendLong("claude", string.rep("~",4626) .. "𝄞' + '\u2063\u2028' + '\\na\\nb"))');
   while (game.next()) { host.accept(game.next()); game.update(host); }
-  assert.deepEqual(writes, ['\x1b[200~' + source.replace('\n', '\r') + '\x1b[201~\r']);
+  assert.deepEqual(writes, ['\x1b[200~' + source.replaceAll('\n', '\r') + '\x1b[201~\r']);
 });
 
 test('saved text from an older addon can be inspected and discarded without guessing its missing prefix', t => {

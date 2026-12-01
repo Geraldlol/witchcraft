@@ -457,11 +457,11 @@ function bufferTerminalInput(id, data) {
 
 async function loadTerminals() {
   try {
-    const assets = new URLSearchParams(window.location.search);
-    document.getElementById('terminal-stylesheet').href = assets.get('stylesheet');
+    const assets = await bridgeCall('getTerminalAssets');
+    document.getElementById('terminal-stylesheet').href = assets.stylesheet;
     const [{ Terminal }, { FitAddon }] = await Promise.all([
-      import(assets.get('xterm')),
-      import(assets.get('fit')),
+      import(assets.xterm),
+      import(assets.fit),
     ]);
 
     for (const [id, view] of Object.entries(tabs)) {

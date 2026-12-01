@@ -5,6 +5,7 @@ import { OVERLAY_PROTOCOL_VERSION, OVERLAY_TABS, OverlayProtocolError } from './
 
 export const OVERLAY_RENDERER_CHANNELS = Object.freeze({
   getState: 'witchcraft:get-state',
+  getTerminalAssets: 'witchcraft:get-terminal-assets',
   sendInput: 'witchcraft:send-input',
   resize: 'witchcraft:resize',
   setActiveTab: 'witchcraft:set-active-tab',
@@ -87,13 +88,7 @@ export class ElectronOverlayMain {
       } catch { this.shortcut.registered = false; }
       this.shortcut.conflict = !this.shortcut.registered;
       this._registerHandlers(ipcMain);
-      // npm may hoist these browser assets above the installed daemon.
-      const query = {
-        xterm: import.meta.resolve('@xterm/xterm/lib/xterm.mjs'),
-        fit: import.meta.resolve('@xterm/addon-fit/lib/addon-fit.mjs'),
-        stylesheet: import.meta.resolve('@xterm/xterm/css/xterm.css'),
-      };
-      await Promise.all([this.window.loadFile(this.rendererPath, { query }), connecting]);
+      await Promise.all([this.window.loadFile(this.rendererPath), connecting]);
       this.lifecycle = 'ready';
       this._emitState();
       return this;
@@ -124,6 +119,12 @@ export class ElectronOverlayMain {
 
   _registerHandlers(ipcMain) {
     this._handle(ipcMain, OVERLAY_RENDERER_CHANNELS.getState, () => this.state());
+    // npm may hoist these browser assets above the installed daemon.
+    this._handle(ipcMain, OVERLAY_RENDERER_CHANNELS.getTerminalAssets, () => ({
+      xterm: import.meta.resolve('@xterm/xterm/lib/xterm.mjs'),
+      fit: import.meta.resolve('@xterm/addon-fit/lib/addon-fit.mjs'),
+      stylesheet: import.meta.resolve('@xterm/xterm/css/xterm.css'),
+    }));
     this._handle(ipcMain, OVERLAY_RENDERER_CHANNELS.sendInput, value => {
       const payload = exactObject(value, ['tab', 'data'], 'send-input payload');
       this.transport.sendInput(payload.tab, payload.data); return { ok: true };
